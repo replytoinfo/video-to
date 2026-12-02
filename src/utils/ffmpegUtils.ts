@@ -6,9 +6,11 @@ import { isSafariBrowser } from './browserUtils'
 const CDN_CORE_PATH = 'https://unpkg.com/@ffmpeg/core@0.10.0/dist/ffmpeg-core.js'
 const LOCAL_CORE_PATH = '/ffmpeg-core.js'
 
+export const defaultFFmpegLogger = ({ message }: { message: string }) => console.log(`[FFmpeg] ${message}`)
+
 const buildFFmpeg = (corePath: string) => createFFmpeg({
   log: true,
-  logger: ({ message }) => console.log(`[FFmpeg] ${message}`),
+  logger: defaultFFmpegLogger,
   corePath
 })
 

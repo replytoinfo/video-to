@@ -7,7 +7,7 @@ product
 Content creators: bloggers, SMM managers, TikTok/Reels/YouTube Shorts creators. They convert video files for social media daily. Non-technical, want results in seconds. Using the tool on laptops and desktops, usually during content production sessions.
 
 ## Product Purpose
-Client-side video conversion tool. No uploads to server, everything runs in the browser via FFmpeg WASM. Seven converters: Video to GIF, MOV to MP4, IMG to JPG, Video to JPG, Video Cutter, Remove HDR, Sequential Batch.
+Client-side video conversion tool. No uploads to server, everything runs in the browser via FFmpeg WASM. Six converters: Video to GIF, MOV to MP4, IMG to JPG, Video to JPG, Video Cutter, Sequential Batch.
 
 ## Brand Personality
 Confident tool. Neobrutalism aesthetic: bold structure (thick borders, hard shadows, sharp corners, uppercase headings) but restrained color intensity. Not punk, not aggressive. Think Linear meets Gumroad: professional, opinionated, memorable.

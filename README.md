@@ -15,7 +15,6 @@ Live: [video-to.pro](https://video-to.pro)
 | Video to JPG | Frame extraction |
 | IMG to JPG | Batch image conversion, including HEIC |
 | Video Cutter | Trim and split into segments |
-| Remove HDR | Tone-maps HDR video to SDR, 3-method fallback |
 | Sequential Batch | Queue multiple files through any converter |
 
 Results download individually or as a ZIP (up to 500 files / 20 GB).

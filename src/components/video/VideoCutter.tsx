@@ -10,6 +10,8 @@ import { useFFmpeg } from "@/contexts/FFmpegContext";
 import FFmpegLoadingIndicator from "@/components/video/FFmpegLoadingIndicator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { downloadAsZip, generateRandomFileName } from "@/utils/downloadUtils";
+import { prepareHlgToneMap, HLG_MP4_ARGS } from "@/utils/hdrToneMap";
+import { defaultFFmpegLogger } from "@/utils/ffmpegUtils";
 import {
 	Card,
 	CardContent,
@@ -124,7 +126,7 @@ const VideoCutter = () => {
 			}
 		});
 		await ffmpeg.run("-i", inputName, "-t", "0.001", "-f", "mp4", "-y", "probe.mp4");
-		ffmpeg.setLogger(({ message }: { message: string }) => console.log(`[FFmpeg] ${message}`));
+		ffmpeg.setLogger(defaultFFmpegLogger);
 		try { ffmpeg.FS("unlink", "probe.mp4"); } catch { /* file may not exist */ }
 		return duration;
 	};
@@ -206,6 +208,9 @@ const VideoCutter = () => {
 			}
 		}
 
+		// HLG (iPhone HDR) → SDR: определяем один раз на файл
+		const hdrArgs = (await prepareHlgToneMap(ffmpeg, inputName)) ? HLG_MP4_ARGS : [];
+
 		for (let i = 0; i < segmentsToCreate.length; i++) {
 			const segment = segmentsToCreate[i];
 			const outputFileName = `segment_${fileIndex}_${i}.mp4`;
@@ -217,6 +222,7 @@ const VideoCutter = () => {
 				"-ss", segment.start.toString(),
 				"-i", inputName,
 				"-t", segment.duration.toString(),
+				...hdrArgs,
 				"-c:v", "libx264",
 				"-preset", "ultrafast",
 				"-crf", "23",

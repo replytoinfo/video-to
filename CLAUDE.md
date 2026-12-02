@@ -24,11 +24,10 @@ npm run preview # Preview production build
 ```
 
 ## Features
-- Video to GIF (with segments support)
+- Video to GIF (with segments support; iPhone HLG HDR tone-mapped to SDR)
 - MOV to MP4 (4-level fallback for HEVC/H.265)
 - Video to JPG frame extraction
 - IMG to JPG (HEIC support via heic-to + heic2any)
-- Remove HDR (3-method fallback system)
 - Video cutting/segmentation
 - Sequential batch conversion
 - ZIP download (500 files, 20GB limit)
@@ -66,8 +65,9 @@ const data = ffmpeg.FS('readFile', 'output.gif')
 - `src/utils/ffmpegUtils.ts` - FFmpeg init + CDN fallback for Safari
 - `src/utils/videoToGif.ts` - Main conversion logic
 - `src/utils/downloadUtils.ts` - ZIP with OOM protection
+- `src/utils/hdrToneMap.ts` - HLG detection + `lut3d` filter chains for GIF/CUT
+- `public/luts/hlg2sdr.cube` - 33³ LUT, HLG/BT.2020 → SDR/BT.709
 - `src/components/converters/MovToMp4.tsx` - 4-level HEVC fallback
-- `src/components/RemoveHDRConverter.tsx` - 3-method HDR removal
 - `src/contexts/LanguageContext.tsx` - i18n translations (en/ru/uk)
 - `netlify.toml` - COOP/COEP headers for SharedArrayBuffer
 - `docs/PRODUCT.md` - Brand context for design tools (impeccable)
@@ -117,10 +117,17 @@ Neo accent colors: --neo-amber, --neo-coral, --neo-sky, --neo-lime,
 3. Conservative re-encode (slow preset)
 4. Maximum compatibility (baseline profile)
 
+HLG (iPhone HDR) input skips step 1: re-encode (libx264 ultrafast) with `lut3d` tone mapping to SDR first; if that fails, plain re-encode without the LUT.
+
 ### HEIC Conversion Chain
 1. heic-to (libheif 1.20.2) - best Windows support
 2. heic2any (fallback) - Mac HEIC compatibility
 3. Browser native (last resort) - Windows 11+
+
+### HDR (HLG) tone mapping
+- wasm core has no `zscale`, so HLG→SDR is done with `lut3d` + `public/luts/hlg2sdr.cube`; HLG detected by `arib-std-b67` in the `ffmpeg -i` log (`hdrToneMap.ts`). Non-HLG input and any detect/LUT error → old commands
+- Used by Video→GIF, CUT and MOV→MP4 (GIF ~+33% time, 1080p60 CUT ~4x slower; MOV→MP4 always re-encodes HLG, no stream copy)
+- Limits: HLG only (no HDR10/PQ), LUT fitted to one clip, HLG in mkv/webm loses its tag before GIF. Mediabunny doesn't tone-map — see docs/TROUBLESHOOTING.md
 
 ### ZIP System
 - Limit: 500 files, 20GB max
@@ -132,7 +139,7 @@ Neo accent colors: --neo-amber, --neo-coral, --neo-sky, --neo-lime,
 - Build: ~700ms (Vite 8 + Rolldown)
 - Stream copy: 10-50x faster for compatible files
 - Sequential FFmpeg execution (one command at a time)
-- Adaptive timeouts: 5-10 min based on file size
+- MOV→MP4: no total-time limit; stall watchdog (5 min without ffmpeg output → error, file still delivered when done) + long-video warning (`MovToMp4.tsx`)
 - Memory: OOM protection + forced cleanup
 - Video limit: 1GB max file size
 - Dot pattern on `body::before` (fixed, no scroll repaint)

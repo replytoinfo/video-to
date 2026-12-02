@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { UseProgressReturn } from "@/hooks/useProgress";
+import { prepareHlgToneMap, HLG_GIF_SCALE_OPTS, HLG_GIF_LUT_FILTER } from "@/utils/hdrToneMap";
 import { 
   getSafariFFmpegLimits, 
   forceSafariMemoryCleanup, 
@@ -353,10 +354,12 @@ export const convertVideoToGif = async (
         ? `scale=${outputWidth}:${outputHeight}` 
         : `scale=${outputWidth}:-1`;
       
-      // Simplified: Use basic color correction for all videos (no HDR detection)
-      const toneMappingFilter = 'eq=contrast=1.1:saturation=1.1,'; // Light color correction for all videos
+      // HLG (iPhone HDR) → SDR через 3D LUT; остальным — лёгкая цветокоррекция
+      const isHlg = await prepareHlgToneMap(ffmpegInstance, mp4FileName);
+      const toneMappingFilter = isHlg ? '' : 'eq=contrast=1.1:saturation=1.1,';
+      const scaleFilter = isHlg ? `${sizeFilter}${HLG_GIF_SCALE_OPTS}:flags=lanczos,${HLG_GIF_LUT_FILTER}` : `${sizeFilter}:flags=lanczos`;
       
-      console.log('Video processing: applying basic color correction to all videos');
+      console.log(isHlg ? 'Video processing: HLG detected, applying 3D LUT tone mapping' : 'Video processing: applying basic color correction');
       
       console.log("FFmpeg conversion parameters for MP4 processing:", {
         inputFile: mp4FileName,
@@ -452,7 +455,7 @@ export const convertVideoToGif = async (
                 "-ss", startTime.toString(),
                 "-t", actualDuration.toString(),
                 "-i", mp4FileName,
-                "-vf", `${toneMappingFilter}fps=${fps},${sizeFilter}:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=floyd_steinberg:diff_mode=rectangle`,
+                "-vf", `${toneMappingFilter}fps=${fps},${scaleFilter},split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=floyd_steinberg:diff_mode=rectangle`,
                 "-loop", "0",
                 "-y", // Overwrite output files without asking
                 outputFilename
@@ -577,7 +580,7 @@ export const convertVideoToGif = async (
               "-ss", startTime.toString(),
               "-t", segmentDuration.toString(),
               "-i", mp4FileName,
-              "-vf", `${toneMappingFilter}fps=${fps},${sizeFilter}:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=floyd_steinberg:diff_mode=rectangle`,
+              "-vf", `${toneMappingFilter}fps=${fps},${scaleFilter},split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=floyd_steinberg:diff_mode=rectangle`,
               "-loop", "0",
               "-y", // Overwrite output files without asking
               outputFilename
@@ -625,7 +628,7 @@ export const convertVideoToGif = async (
         // Improved command with more stable parameters and explicit format using MP4
         const singleGifCommand = [
           "-i", mp4FileName,
-          "-vf", `${toneMappingFilter}fps=${fps},${sizeFilter}:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=floyd_steinberg:diff_mode=rectangle`,
+          "-vf", `${toneMappingFilter}fps=${fps},${scaleFilter},split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=floyd_steinberg:diff_mode=rectangle`,
           "-loop", "0",
           "output.gif"
         ];
