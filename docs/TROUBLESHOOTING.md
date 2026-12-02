@@ -95,7 +95,7 @@ manualChunks(id) {
 - HLG only; HDR10/PQ (`smpte2084`) is not handled
 - LUT is fitted to one clip (Apple `avconvert` SDR render as reference)
 - HLG in mkv/webm etc. is re-encoded to libx264 before GIF, loses the tag and stays washed-out
-- MOV→MP4 and Remove HDR tabs don't use the LUT — same problem there
+- MOV→MP4 doesn't use the LUT — same problem there
 - Slower: GIF ~+33%, CUT of 1080p60 ~4x. Safari and segments >~7 s at 1080p60 not tested
 
 **Dead end**: Mediabunny/WebCodecs does no tone mapping — it keeps the HLG tags in 8-bit H.264, and tags are useless for GIF. Replacing ffmpeg does not solve this.

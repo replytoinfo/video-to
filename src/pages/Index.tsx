@@ -15,12 +15,11 @@ import { toast } from "sonner";
 import VideoCutter from "@/components/video/VideoCutter";
 import ImgToJpgConverter from "@/components/converters/ImgToJpgConverter";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Loader2, Film, ImageIcon, Scissors, Sun, RefreshCw, Layers } from 'lucide-react'
+import { Loader2, Film, ImageIcon, Scissors, RefreshCw, Layers } from 'lucide-react'
 
 // Lazy load heavy components
 const VideoToJpgConverter = lazy(() => import('@/components/converters/VideoToJpgConverter'))
 const MovToMp4 = lazy(() => import('@/components/converters/MovToMp4'))
-const RemoveHDRConverter = lazy(() => import('@/components/RemoveHDRConverter'))
 const SequentialConversion = lazy(() => import('@/components/video/SequentialConversion'))
 
 // Loading component for lazy loaded components - NEOBRUTALISM
@@ -157,13 +156,6 @@ const Index = () => {
       color: "bg-[hsl(var(--neo-lime))]"
     },
     {
-      value: "remove-hdr",
-      title: "NO HDR",
-      icon: <Sun className="h-4 w-4" />,
-      tooltip: t('tabTooltipHdr'),
-      color: "bg-[hsl(var(--neo-orange))]"
-    },
-    {
       value: "sequential",
       title: "BATCH",
       icon: <Layers className="h-4 w-4" />,
@@ -276,18 +268,6 @@ const Index = () => {
                 <ErrorBoundary>
                   <Suspense fallback={<LazyLoader label={t("loadingConverter")} />}>
                     <VideoToJpgConverter />
-                  </Suspense>
-                </ErrorBoundary>
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="remove-hdr" className="mt-0">
-            <div className="upload-section">
-              <div className="pt-6 w-full upload-block">
-                <ErrorBoundary>
-                  <Suspense fallback={<LazyLoader label={t("loadingConverter")} />}>
-                    <RemoveHDRConverter />
                   </Suspense>
                 </ErrorBoundary>
               </div>

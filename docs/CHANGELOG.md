@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — refactor!: Remove HDR section deleted
+
+### Removed
+- "NO HDR" tab (`RemoveHDRConverter`), its translations (en/ru/uk), tooltip, CSS and mentions in README/PRODUCT
+- Reason: the section copied the stream and wiped metadata tags, it never removed HDR (the pixels stayed HLG). Replaced by automatic HLG→SDR tone mapping (`lut3d`) in GIF, CUT and MOV→MP4
+- `hdrOf` translation key is kept: `VideoCutter` uses it ("video 1 of N")
+
 ## 2026-12-02 — fix(hdr): HLG→SDR tone mapping in GIF and CUT
 
 ### Fix

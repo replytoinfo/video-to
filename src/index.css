@@ -418,34 +418,6 @@
   text-align: center;
 }
 
-/* Remove HDR Converter Styles - NEOBRUTALISM */
-.remove-hdr-converter {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.hdr-info-panel {
-    background: hsl(var(--neo-lavender));
-    color: black;
-    padding: 24px;
-    text-align: center;
-    margin-bottom: 30px;
-    border: var(--brutal-border);
-    box-shadow: var(--brutal-shadow);
-}
-
-.hdr-info-panel h3 {
-    margin: 0 0 10px 0;
-    font-size: 1.5em;
-    text-transform: uppercase;
-}
-
-.hdr-info-panel p {
-    margin: 5px 0 0 0;
-    font-size: 0.95em;
-}
-
 .drop-zone {
     border: var(--brutal-border);
     padding: 60px 20px;
