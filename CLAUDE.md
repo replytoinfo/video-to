@@ -139,7 +139,7 @@ HLG (iPhone HDR) input skips step 1: re-encode (libx264 ultrafast) with `lut3d` 
 - Build: ~700ms (Vite 8 + Rolldown)
 - Stream copy: 10-50x faster for compatible files
 - Sequential FFmpeg execution (one command at a time)
-- Adaptive timeouts: 5-10 min based on file size
+- MOV→MP4: no total-time limit; stall watchdog (5 min without ffmpeg output → error, file still delivered when done) + long-video warning (`MovToMp4.tsx`)
 - Memory: OOM protection + forced cleanup
 - Video limit: 1GB max file size
 - Dot pattern on `body::before` (fixed, no scroll repaint)

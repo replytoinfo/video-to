@@ -167,6 +167,7 @@ const translations = {
     movToMp4ErrorHevc: "HEVC/H.265 video conversion failed. This codec can be challenging to process.",
     movToMp4ErrorTimeoutRetry: "Conversion timed out. Please try with a smaller file or different format.",
     movToMp4ErrorPrefix: "Conversion failed:",
+    movToMp4LongVideoWarning: "Long video: conversion will take about {count} min (longer on slower devices). Do not close or minimize the tab.",
 
     imgToJpgTitle: "Image to JPG Converter",
     imgToJpgDescription: "Convert HEIC, PNG, JPG, and other image formats to optimized JPG with best quality",
@@ -476,6 +477,7 @@ const translations = {
     movToMp4ErrorHevc: "Не удалось конвертировать видео HEVC/H.265. Этот кодек может быть проблемным для обработки.",
     movToMp4ErrorTimeoutRetry: "Превышено время конвертации. Попробуйте файл меньшего размера или другой формат.",
     movToMp4ErrorPrefix: "Ошибка конвертации:",
+    movToMp4LongVideoWarning: "Длинное видео: конвертация займёт примерно {count} мин (на слабых устройствах дольше). Не закрывайте и не сворачивайте вкладку.",
 
     imgToJpgTitle: "Конвертер изображений в JPG",
     imgToJpgDescription: "Конвертируйте HEIC, PNG, JPG и другие форматы изображений в оптимизированный JPG с лучшим качеством",
@@ -785,6 +787,7 @@ const translations = {
     movToMp4ErrorHevc: "Не вдалося конвертувати відео HEVC/H.265. Цей кодек може бути проблемним для обробки.",
     movToMp4ErrorTimeoutRetry: "Перевищено час конвертації. Спробуйте файл меншого розміру або інший формат.",
     movToMp4ErrorPrefix: "Помилка конвертації:",
+    movToMp4LongVideoWarning: "Довге відео: конвертація триватиме приблизно {count} хв (на слабких пристроях довше). Не закривайте й не згортайте вкладку.",
 
     imgToJpgTitle: "Конвертер зображень у JPG",
     imgToJpgDescription: "Конвертуйте HEIC, PNG, JPG та інші формати зображень в оптимізований JPG з найкращою якістю",

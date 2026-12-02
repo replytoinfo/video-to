@@ -22,15 +22,28 @@ export const HLG_MP4_ARGS = [
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'
 ]
 
-// HLG-вход: в логе ffmpeg строка "Video: ... (tv, bt2020nc/bt2020/arib-std-b67)".
+export interface InputProbe {
+  isHlg: boolean
+  // секунды из строки "Duration: HH:MM:SS.xx"; нет, если ffmpeg написал N/A
+  durationSec?: number
+}
+
+const DURATION_RE = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/
+
+// Один запуск `ffmpeg -i`: HLG-вход и длительность из одного лога.
+// HLG: в логе строка "Video: ... (tv, bt2020nc/bt2020/arib-std-b67)".
 // Решает первая строка Video: — ffmpeg берёт первый видеопоток, обложки и вторые потоки не в счёт
-export const detectHlg = async (ffmpeg: FFmpeg, inputName: string): Promise<boolean> => {
-  let hlg = false
+export const probeInput = async (ffmpeg: FFmpeg, inputName: string): Promise<InputProbe> => {
+  const probe: InputProbe = { isHlg: false }
   let videoSeen = false
   ffmpeg.setLogger(({ message }) => {
+    if (probe.durationSec === undefined) {
+      const m = DURATION_RE.exec(message)
+      if (m) probe.durationSec = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])
+    }
     if (videoSeen || !message.includes('Video:')) return
     videoSeen = true
-    hlg = message.includes('arib-std-b67')
+    probe.isHlg = message.includes('arib-std-b67')
   })
   try {
     // без выходного файла ffmpeg только печатает инфо о входе
@@ -41,8 +54,11 @@ export const detectHlg = async (ffmpeg: FFmpeg, inputName: string): Promise<bool
     // у ffmpeg 0.10 нет getLogger — возвращаем тот же логгер, что в ffmpegUtils
     ffmpeg.setLogger(defaultFFmpegLogger)
   }
-  return hlg
+  return probe
 }
+
+export const detectHlg = async (ffmpeg: FFmpeg, inputName: string): Promise<boolean> =>
+  (await probeInput(ffmpeg, inputName)).isHlg
 
 const lutLoaded = new WeakSet<FFmpeg>()
 
@@ -60,14 +76,19 @@ export const ensureHlgLut = async (ffmpeg: FFmpeg): Promise<string> => {
   return LUT_NAME
 }
 
-// true — вход HLG и куб загружен; при любой ошибке false (конвертация идёт по старому пути)
-export const prepareHlgToneMap = async (ffmpeg: FFmpeg, inputName: string): Promise<boolean> => {
+// isHlg: вход HLG и куб загружен; при любой ошибке false (конвертация идёт по старому пути).
+// durationSec — из того же запуска ffmpeg -i
+export const prepareInput = async (ffmpeg: FFmpeg, inputName: string): Promise<InputProbe> => {
+  let probe: InputProbe = { isHlg: false }
   try {
-    if (!(await detectHlg(ffmpeg, inputName))) return false
-    await ensureHlgLut(ffmpeg)
-    return true
+    probe = await probeInput(ffmpeg, inputName)
+    if (probe.isHlg) await ensureHlgLut(ffmpeg)
+    return probe
   } catch (error) {
     console.warn('HDR tone mapping unavailable, using the default path:', error)
-    return false
+    return { ...probe, isHlg: false }
   }
 }
+
+export const prepareHlgToneMap = async (ffmpeg: FFmpeg, inputName: string): Promise<boolean> =>
+  (await prepareInput(ffmpeg, inputName)).isHlg

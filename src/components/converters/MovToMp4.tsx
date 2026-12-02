@@ -1,17 +1,21 @@
 import React, { useState, useCallback, DragEvent } from 'react'
-import { createFFmpegInstance } from '../../utils/ffmpegUtils'
-import { fetchFile } from '@ffmpeg/ffmpeg'
+import { createFFmpegInstance, defaultFFmpegLogger } from '../../utils/ffmpegUtils'
+import { fetchFile, type FFmpeg } from '@ffmpeg/ffmpeg'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import ProgressBar from '@/components/common/ProgressBar'
-import { Upload, FileVideo } from 'lucide-react'
+import { Upload, FileVideo, AlertTriangle } from 'lucide-react'
 import { generateRandomFileName } from '@/utils/downloadUtils'
-import { prepareHlgToneMap, HLG_MP4_ARGS } from '@/utils/hdrToneMap'
+import { prepareInput, HLG_MP4_ARGS } from '@/utils/hdrToneMap'
 import { useLanguage } from '@/contexts/LanguageContext'
 
-const CONVERSION_TIMEOUT_MS = 600000 // 10 minutes timeout for large HEVC files
-// HLG с lut3d перекодируется ~4x медленнее обычного (≈2.3 с на секунду 1080p60 против ≈0.6)
-const HDR_TIMEOUT_FACTOR = 4
+// Ошибка показывается, если ffmpeg 5 минут не выдавал ни строки лога/прогресса;
+// конвертацию это не прерывает: готовый файл отдаётся всегда
+const STALL_TIMEOUT_MS = 5 * 60 * 1000
+// Секунд конвертации на секунду видео (замер на 1080p60, на слабых устройствах дольше)
+const SEC_PER_VIDEO_SEC = 0.6
+const SEC_PER_VIDEO_SEC_HLG = 2.5 // lut3d тяжелее обычного перекодирования
+const LONG_VIDEO_ESTIMATE_SEC = 180
 
 const MovToMp4 = () => {
   const { t } = useLanguage()
@@ -20,50 +24,84 @@ const MovToMp4 = () => {
   const [error, setError] = useState<string | null>(null)
   const [loadingStep, setLoadingStep] = useState('')
   const [isDragOver, setIsDragOver] = useState(false)
+  const [estimateMinutes, setEstimateMinutes] = useState<number | null>(null)
 
   const handleFileConversion = useCallback(async (file: File) => {
-    if (!file) return
+    // drop-зона не блокируется атрибутом disabled: вторая конвертация в разгар первой недопустима
+    if (!file || isLoading) return
     setIsLoading(true)
     setProgress(0)
     setError(null)
     
-    // Create a timeout to prevent infinite hanging
-    let timedOut = false
-    let timeoutId: ReturnType<typeof setTimeout>
-    const startTimeout = (ms: number) => {
-      clearTimeout(timeoutId)
-      timeoutId = setTimeout(() => {
-        timedOut = true
+    // Сторож зависания: сбрасывается на каждой активности ffmpeg и смене шага
+    let stalled = false
+    let runStarted = false // ffmpeg.run ещё не вызывался — сброс isLoading безопасен
+    let cancelled = false // попытка брошена сторожем до старта ffmpeg: её результат игнорируется
+    let stallTimer: ReturnType<typeof setTimeout> | undefined
+    const markActivity = () => {
+      if (cancelled) return
+      clearTimeout(stallTimer)
+      if (stalled) {
+        stalled = false
+        setError(null)
+      }
+      stallTimer = setTimeout(() => {
+        stalled = true
         setError(t('movToMp4ErrorTimeout'))
-        setIsLoading(false)
-      }, ms)
+        if (!runStarted) {
+          cancelled = true
+          setIsLoading(false)
+        } // иначе isLoading не трогаем: ffmpeg.run ещё идёт
+      }, STALL_TIMEOUT_MS)
     }
-    startTimeout(CONVERSION_TIMEOUT_MS)
+    const setStep = (step: string) => {
+      setLoadingStep(step)
+      markActivity()
+    }
+    markActivity()
+    let usedFfmpeg: FFmpeg | undefined
 
     try {
-      setLoadingStep(t('movToMp4StepInit'))
+      setStep(t('movToMp4StepInit'))
       const ffmpeg = await createFFmpegInstance()
+      usedFfmpeg = ffmpeg
+      if (cancelled) return
       setProgress(10)
 
       // FFmpeg v0.10.x doesn't have .on() method, set progress manually
       setProgress(25)
 
-      setLoadingStep(t('movToMp4StepProcessingFile'))
+      setStep(t('movToMp4StepProcessingFile'))
       const ext = file.name.toLowerCase().endsWith('.mp4') ? 'mp4' : 'mov'
       const input = `input.${ext}`
       const output = 'output.mp4'
       
       setProgress(50)
-      ffmpeg.FS('writeFile', input, await fetchFile(file))
+      const inputData = await fetchFile(file)
+      if (cancelled) return
+      ffmpeg.FS('writeFile', input, inputData)
       
-      setLoadingStep(t('movToMp4StepConverting'))
+      setStep(t('movToMp4StepConverting'))
       setProgress(75)
       
       const isAlreadyMp4 = file.name.toLowerCase().endsWith('.mp4')
 
       // HLG (iPhone HDR) → SDR через lut3d: определяем один раз на файл
-      const isHlg = await prepareHlgToneMap(ffmpeg, input)
-      if (isHlg) startTimeout(CONVERSION_TIMEOUT_MS * HDR_TIMEOUT_FACTOR)
+      runStarted = true // prepareInput уже запускает ffmpeg -i
+      const { isHlg, durationSec } = await prepareInput(ffmpeg, input)
+      // prepareInput в finally ставит defaultFFmpegLogger — свой логгер только после него
+      ffmpeg.setLogger((msg) => {
+        markActivity()
+        defaultFFmpegLogger(msg)
+      })
+      const warnIfLong = (secPerVideoSec: number) => {
+        if (durationSec !== undefined && durationSec * secPerVideoSec > LONG_VIDEO_ESTIMATE_SEC) {
+          setEstimateMinutes(Math.ceil(durationSec * secPerVideoSec / 60))
+        }
+      }
+      // у не-HLG .mov первым идёт stream copy (секунды) — предупреждаем, только если дойдёт до перекодирования
+      if (isHlg) warnIfLong(SEC_PER_VIDEO_SEC_HLG)
+      else if (isAlreadyMp4) warnIfLong(SEC_PER_VIDEO_SEC)
       const reencode = (hdrArgs: string[]) => ffmpeg.run(
         '-i', input,
         '-c:v', 'libx264',
@@ -107,6 +145,7 @@ const MovToMp4 = () => {
           console.log('Stream copy failed, trying re-encoding...', streamCopyError)
           try { ffmpeg.FS('unlink', output) } catch (_) { /* file may not exist */ }
 
+          warnIfLong(SEC_PER_VIDEO_SEC)
           await reencode([])
           console.log('Re-encoding successful')
         }
@@ -117,9 +156,8 @@ const MovToMp4 = () => {
         console.log('Re-encoding successful')
       }
       
-      if (timedOut) return // ошибка таймаута уже показана — не скачиваем файл задним числом
-
-      setLoadingStep(t('movToMp4StepPreparing'))
+      setError(null) // конвертация закончилась — снимаем ошибку сторожа, если она была
+      setStep(t('movToMp4StepPreparing'))
       setProgress(90)
       const data = ffmpeg.FS('readFile', output)
       ffmpeg.FS('unlink', input)
@@ -131,12 +169,10 @@ const MovToMp4 = () => {
       a.download = generateRandomFileName('mp4')
       a.click()
       URL.revokeObjectURL(url)
-      setLoadingStep(t('movToMp4StepComplete'))
-
-      clearTimeout(timeoutId) // Clear timeout on success
+      setStep(t('movToMp4StepComplete'))
     } catch (err: any) {
+      if (cancelled) return
       console.error('Conversion error:', err)
-      clearTimeout(timeoutId) // Clear timeout on error
 
       // Provide more specific error messages
       if (err.message?.includes('hevc') || err.message?.includes('HEVC')) {
@@ -147,11 +183,19 @@ const MovToMp4 = () => {
         setError(`${t('movToMp4ErrorPrefix')} ${err.message}`)
       }
     } finally {
-      setIsLoading(false)
-      setProgress(0)
-      setLoadingStep('')
+      clearTimeout(stallTimer)
+      if (cancelled) {
+        // состояние уже принадлежит новой попытке; освобождаем только свой ffmpeg
+        try { usedFfmpeg?.exit() } catch (_) { /* уже выгружен */ }
+      } else {
+        usedFfmpeg?.setLogger(defaultFFmpegLogger)
+        setEstimateMinutes(null)
+        setIsLoading(false)
+        setProgress(0)
+        setLoadingStep('')
+      }
     }
-  }, [t])
+  }, [t, isLoading])
 
   const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
     e.preventDefault()
@@ -238,6 +282,15 @@ const MovToMp4 = () => {
                 </div>
               </label>
             </div>
+
+            {isLoading && estimateMinutes !== null && (
+              <Alert className="border-orange-200 bg-orange-50">
+                <AlertTriangle className="h-4 w-4 text-orange-600" />
+                <AlertDescription className="text-orange-800">
+                  {t('movToMp4LongVideoWarning', estimateMinutes)}
+                </AlertDescription>
+              </Alert>
+            )}
 
             {isLoading && (
               <div className="space-y-2">
