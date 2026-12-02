@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import ProgressBar from '@/components/common/ProgressBar'
 import { Upload, FileVideo } from 'lucide-react'
 import { generateRandomFileName } from '@/utils/downloadUtils'
+import { prepareHlgToneMap, HLG_MP4_ARGS } from '@/utils/hdrToneMap'
 import { useLanguage } from '@/contexts/LanguageContext'
 
 const MovToMp4 = () => {
@@ -49,7 +50,35 @@ const MovToMp4 = () => {
       
       const isAlreadyMp4 = file.name.toLowerCase().endsWith('.mp4')
 
-      if (!isAlreadyMp4) {
+      // HLG (iPhone HDR) → SDR через lut3d: определяем один раз на файл
+      const isHlg = await prepareHlgToneMap(ffmpeg, input)
+      const reencode = (hdrArgs: string[]) => ffmpeg.run(
+        '-i', input,
+        '-c:v', 'libx264',
+        '-preset', 'ultrafast',
+        '-crf', '23',
+        '-c:a', 'aac',
+        '-movflags', '+faststart',
+        '-avoid_negative_ts', 'make_zero',
+        '-fflags', '+genpts',
+        '-max_muxing_queue_size', '1024',
+        ...hdrArgs,
+        output
+      )
+
+      if (isHlg) {
+        // HLG: stream copy оставил бы HLG-пиксели, сразу перекодируем с таблицей
+        try {
+          console.log('HLG input: re-encoding to SDR with lut3d...')
+          await reencode(HLG_MP4_ARGS)
+          console.log('Re-encoding with tone mapping successful')
+        } catch (toneMapError) {
+          console.warn('Tone-mapped re-encoding failed, re-encoding without tone mapping...', toneMapError)
+          try { ffmpeg.FS('unlink', output) } catch (_) { /* file may not exist */ }
+          await reencode([])
+          console.log('Re-encoding successful')
+        }
+      } else if (!isAlreadyMp4) {
         // MOV→MP4: try stream copy first, fallback to re-encoding
         try {
           console.log('Attempting stream copy for MOV file...')
@@ -66,35 +95,13 @@ const MovToMp4 = () => {
           console.log('Stream copy failed, trying re-encoding...', streamCopyError)
           try { ffmpeg.FS('unlink', output) } catch (_) { /* file may not exist */ }
 
-          await ffmpeg.run(
-            '-i', input,
-            '-c:v', 'libx264',
-            '-preset', 'ultrafast',
-            '-crf', '23',
-            '-c:a', 'aac',
-            '-movflags', '+faststart',
-            '-avoid_negative_ts', 'make_zero',
-            '-fflags', '+genpts',
-            '-max_muxing_queue_size', '1024',
-            output
-          )
+          await reencode([])
           console.log('Re-encoding successful')
         }
       } else {
         // MP4 HEVC→H.264: always re-encode
         console.log('Re-encoding MP4 (likely HEVC) to H.264...')
-        await ffmpeg.run(
-          '-i', input,
-          '-c:v', 'libx264',
-          '-preset', 'ultrafast',
-          '-crf', '23',
-          '-c:a', 'aac',
-          '-movflags', '+faststart',
-          '-avoid_negative_ts', 'make_zero',
-          '-fflags', '+genpts',
-          '-max_muxing_queue_size', '1024',
-          output
-        )
+        await reencode([])
         console.log('Re-encoding successful')
       }
       

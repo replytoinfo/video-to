@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — fix(hdr): MOV→MP4 converts HLG to SDR via lut3d
+
+### Fix
+- MOV→MP4 now tone-maps iPhone HLG HDR to SDR with the same `lut3d` table as GIF/CUT (`prepareHlgToneMap` once per file, `HLG_MP4_ARGS`)
+- HLG input skips stream copy (it kept HLG pixels and tags) and goes straight to libx264 re-encode; on failure it falls back to the plain re-encode without the LUT (`console.warn`). Non-HLG input: ffmpeg commands unchanged
+- Checked in Node wasm on a full 16.8 s 1080p60 HLG clip: 39 s, h264 yuv420p bt709, 1080x1920, audio kept, YAVG 131.4 / SATAVG 22.1 on the first second (Apple SDR render: 132.8 / 22.4), MAE vs Apple 2.5–3.2
+
 ## 2026-12-02 — refactor!: Remove HDR section deleted
 
 ### Removed

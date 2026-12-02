@@ -79,9 +79,9 @@ manualChunks(id) {
 - 720p downscale: unnecessary - the memory issue was from preset/CRF, not resolution
 - Duration fallback via FFmpeg `setProgress`: Chrome CAN read MP4 container metadata for HEVC, so this wasn't needed
 
-## iPhone HDR video looks washed-out / over-bright after GIF or CUT
+## iPhone HDR video looks washed-out / over-bright after GIF, CUT or MOV→MP4
 
-**Symptom**: Video shot on iPhone in HDR (HEVC 10-bit, HLG, BT.2020, Dolby Vision 8.4) comes out pale and blown-out after Video→GIF or CUT. SDR videos are fine, so it looks random.
+**Symptom**: Video shot on iPhone in HDR (HEVC 10-bit, HLG, BT.2020, Dolby Vision 8.4) comes out pale and blown-out after Video→GIF, CUT or MOV→MP4. SDR videos are fine, so it looks random.
 
 **Cause**: ffmpeg writes HLG values into 8-bit (`-pix_fmt yuv420p` / GIF palette) without an HDR→SDR conversion. The wasm core (ffmpeg 4.3, ffmpeg.wasm 0.10) has no `zscale` (no libzimg), so the standard zscale+tonemap chain is not available. The old `eq=contrast=1.1:saturation=1.1` only made it worse.
 
@@ -95,7 +95,7 @@ manualChunks(id) {
 - HLG only; HDR10/PQ (`smpte2084`) is not handled
 - LUT is fitted to one clip (Apple `avconvert` SDR render as reference)
 - HLG in mkv/webm etc. is re-encoded to libx264 before GIF, loses the tag and stays washed-out
-- MOV→MP4 doesn't use the LUT — same problem there
+- MOV→MP4 (2026-12-02): HLG input skips stream copy (it would keep HLG pixels) and is re-encoded with the LUT; a failed LUT encode falls back to the plain re-encode. Full 16.8 s 1080p60 clip: ~39 s in Node wasm, no OOM
 - Slower: GIF ~+33%, CUT of 1080p60 ~4x. Safari and segments >~7 s at 1080p60 not tested
 
 **Dead end**: Mediabunny/WebCodecs does no tone mapping — it keeps the HLG tags in 8-bit H.264, and tags are useless for GIF. Replacing ffmpeg does not solve this.

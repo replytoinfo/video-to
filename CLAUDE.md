@@ -117,6 +117,8 @@ Neo accent colors: --neo-amber, --neo-coral, --neo-sky, --neo-lime,
 3. Conservative re-encode (slow preset)
 4. Maximum compatibility (baseline profile)
 
+HLG (iPhone HDR) input skips step 1: re-encode (libx264 ultrafast) with `lut3d` tone mapping to SDR first; if that fails, plain re-encode without the LUT.
+
 ### HEIC Conversion Chain
 1. heic-to (libheif 1.20.2) - best Windows support
 2. heic2any (fallback) - Mac HEIC compatibility
@@ -124,7 +126,7 @@ Neo accent colors: --neo-amber, --neo-coral, --neo-sky, --neo-lime,
 
 ### HDR (HLG) tone mapping
 - wasm core has no `zscale`, so HLG→SDR is done with `lut3d` + `public/luts/hlg2sdr.cube`; HLG detected by `arib-std-b67` in the `ffmpeg -i` log (`hdrToneMap.ts`). Non-HLG input and any detect/LUT error → old commands
-- Used by Video→GIF and CUT only (GIF ~+33% time, 1080p60 CUT ~4x slower). MOV→MP4 does not use the LUT
+- Used by Video→GIF, CUT and MOV→MP4 (GIF ~+33% time, 1080p60 CUT ~4x slower; MOV→MP4 always re-encodes HLG, no stream copy)
 - Limits: HLG only (no HDR10/PQ), LUT fitted to one clip, HLG in mkv/webm loses its tag before GIF. Mediabunny doesn't tone-map — see docs/TROUBLESHOOTING.md
 
 ### ZIP System
