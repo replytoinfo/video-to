@@ -11,6 +11,7 @@ import FFmpegLoadingIndicator from "@/components/video/FFmpegLoadingIndicator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { downloadAsZip, generateRandomFileName } from "@/utils/downloadUtils";
 import { prepareHlgToneMap, HLG_MP4_ARGS } from "@/utils/hdrToneMap";
+import { defaultFFmpegLogger } from "@/utils/ffmpegUtils";
 import {
 	Card,
 	CardContent,
@@ -125,7 +126,7 @@ const VideoCutter = () => {
 			}
 		});
 		await ffmpeg.run("-i", inputName, "-t", "0.001", "-f", "mp4", "-y", "probe.mp4");
-		ffmpeg.setLogger(({ message }: { message: string }) => console.log(`[FFmpeg] ${message}`));
+		ffmpeg.setLogger(defaultFFmpegLogger);
 		try { ffmpeg.FS("unlink", "probe.mp4"); } catch { /* file may not exist */ }
 		return duration;
 	};

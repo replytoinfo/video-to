@@ -96,6 +96,8 @@ manualChunks(id) {
 - LUT is fitted to one clip (Apple `avconvert` SDR render as reference)
 - HLG in mkv/webm etc. is re-encoded to libx264 before GIF, loses the tag and stays washed-out
 - MOV→MP4 (2026-12-02): HLG input skips stream copy (it would keep HLG pixels) and is re-encoded with the LUT; a failed LUT encode falls back to the plain re-encode. Full 16.8 s 1080p60 clip: ~39 s in Node wasm, no OOM
+- The cube is validated after fetch (`LUT_3D_SIZE 33`, ≥900 000 bytes); an HTML page served with 200 or a truncated file → `console.warn` and the old path. HLG is read from the first `Video:` line only
+- MOV→MP4 timeout is 10 min, ×4 (40 min) for HLG input (lut3d re-encode ≈2.3 s per second of 1080p60 video); after a timeout the late result is not downloaded
 - Slower: GIF ~+33%, CUT of 1080p60 ~4x. Safari and segments >~7 s at 1080p60 not tested
 
 **Dead end**: Mediabunny/WebCodecs does no tone mapping — it keeps the HLG tags in 8-bit H.264, and tags are useless for GIF. Replacing ffmpeg does not solve this.

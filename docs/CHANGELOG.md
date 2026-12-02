@@ -5,6 +5,7 @@
 ### Fix
 - MOV→MP4 now tone-maps iPhone HLG HDR to SDR with the same `lut3d` table as GIF/CUT (`prepareHlgToneMap` once per file, `HLG_MP4_ARGS`)
 - HLG input skips stream copy (it kept HLG pixels and tags) and goes straight to libx264 re-encode; on failure it falls back to the plain re-encode without the LUT (`console.warn`). Non-HLG input: ffmpeg commands unchanged
+- Review fixes: HLG is decided by the first `Video:` line only (covers/second streams don't enable tone mapping); the cube is validated before use (`LUT_3D_SIZE 33`, ≥900 000 bytes) so an SPA `index.html` or a truncated file falls back to the old path; one shared `defaultFFmpegLogger`; MOV→MP4 timeout ×4 for HLG (40 min) and a timed-out conversion no longer downloads the file when it finishes late
 - Checked in Node wasm on a full 16.8 s 1080p60 HLG clip: 39 s, h264 yuv420p bt709, 1080x1920, audio kept, YAVG 131.4 / SATAVG 22.1 on the first second (Apple SDR render: 132.8 / 22.4), MAE vs Apple 2.5–3.2
 
 ## 2026-12-02 — refactor!: Remove HDR section deleted

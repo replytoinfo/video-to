@@ -9,6 +9,10 @@ import { generateRandomFileName } from '@/utils/downloadUtils'
 import { prepareHlgToneMap, HLG_MP4_ARGS } from '@/utils/hdrToneMap'
 import { useLanguage } from '@/contexts/LanguageContext'
 
+const CONVERSION_TIMEOUT_MS = 600000 // 10 minutes timeout for large HEVC files
+// HLG с lut3d перекодируется ~4x медленнее обычного (≈2.3 с на секунду 1080p60 против ≈0.6)
+const HDR_TIMEOUT_FACTOR = 4
+
 const MovToMp4 = () => {
   const { t } = useLanguage()
   const [isLoading, setIsLoading] = useState(false)
@@ -24,10 +28,17 @@ const MovToMp4 = () => {
     setError(null)
     
     // Create a timeout to prevent infinite hanging
-    const timeoutId = setTimeout(() => {
-      setError(t('movToMp4ErrorTimeout'))
-      setIsLoading(false)
-    }, 600000) // 10 minutes timeout for large HEVC files
+    let timedOut = false
+    let timeoutId: ReturnType<typeof setTimeout>
+    const startTimeout = (ms: number) => {
+      clearTimeout(timeoutId)
+      timeoutId = setTimeout(() => {
+        timedOut = true
+        setError(t('movToMp4ErrorTimeout'))
+        setIsLoading(false)
+      }, ms)
+    }
+    startTimeout(CONVERSION_TIMEOUT_MS)
 
     try {
       setLoadingStep(t('movToMp4StepInit'))
@@ -52,6 +63,7 @@ const MovToMp4 = () => {
 
       // HLG (iPhone HDR) → SDR через lut3d: определяем один раз на файл
       const isHlg = await prepareHlgToneMap(ffmpeg, input)
+      if (isHlg) startTimeout(CONVERSION_TIMEOUT_MS * HDR_TIMEOUT_FACTOR)
       const reencode = (hdrArgs: string[]) => ffmpeg.run(
         '-i', input,
         '-c:v', 'libx264',
@@ -105,6 +117,8 @@ const MovToMp4 = () => {
         console.log('Re-encoding successful')
       }
       
+      if (timedOut) return // ошибка таймаута уже показана — не скачиваем файл задним числом
+
       setLoadingStep(t('movToMp4StepPreparing'))
       setProgress(90)
       const data = ffmpeg.FS('readFile', output)
