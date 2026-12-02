@@ -79,6 +79,27 @@ manualChunks(id) {
 - 720p downscale: unnecessary - the memory issue was from preset/CRF, not resolution
 - Duration fallback via FFmpeg `setProgress`: Chrome CAN read MP4 container metadata for HEVC, so this wasn't needed
 
+## iPhone HDR video looks washed-out / over-bright after GIF or CUT
+
+**Symptom**: Video shot on iPhone in HDR (HEVC 10-bit, HLG, BT.2020, Dolby Vision 8.4) comes out pale and blown-out after Video→GIF or CUT. SDR videos are fine, so it looks random.
+
+**Cause**: ffmpeg writes HLG values into 8-bit (`-pix_fmt yuv420p` / GIF palette) without an HDR→SDR conversion. The wasm core (ffmpeg 4.3, ffmpeg.wasm 0.10) has no `zscale` (no libzimg), so the standard zscale+tonemap chain is not available. The old `eq=contrast=1.1:saturation=1.1` only made it worse.
+
+**Fix** (2026-12-02): `src/utils/hdrToneMap.ts` detects HLG (`arib-std-b67` in the `Video:` line of the `ffmpeg -i` log) and applies the `lut3d` filter with `public/luts/hlg2sdr.cube` (33³, HLG/BT.2020 → SDR/BT.709). Chains: see `HLG_GIF_*` / `HLG_MP4_ARGS` in `hdrToneMap.ts`. Non-HLG input and any detect/LUT-load error use the old commands (`console.warn`).
+
+**Diagnose**:
+- `ffprobe -show_streams file.mov` → `color_transfer=arib-std-b67`, `pix_fmt=yuv420p10le`
+- Browser console: the ffmpeg command for an HLG file must contain `lut3d`; no `lut3d` → detection or LUT load failed
+
+**Limitations**:
+- HLG only; HDR10/PQ (`smpte2084`) is not handled
+- LUT is fitted to one clip (Apple `avconvert` SDR render as reference)
+- HLG in mkv/webm etc. is re-encoded to libx264 before GIF, loses the tag and stays washed-out
+- MOV→MP4 and Remove HDR tabs don't use the LUT — same problem there
+- Slower: GIF ~+33%, CUT of 1080p60 ~4x. Safari and segments >~7 s at 1080p60 not tested
+
+**Dead end**: Mediabunny/WebCodecs does no tone mapping — it keeps the HLG tags in 8-bit H.264, and tags are useless for GIF. Replacing ffmpeg does not solve this.
+
 ## Netlify deploy fails with exit code 2
 
 **Symptom**: Build fails with "Build script returned non-zero exit code: 2"

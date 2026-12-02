@@ -24,7 +24,7 @@ npm run preview # Preview production build
 ```
 
 ## Features
-- Video to GIF (with segments support)
+- Video to GIF (with segments support; iPhone HLG HDR tone-mapped to SDR)
 - MOV to MP4 (4-level fallback for HEVC/H.265)
 - Video to JPG frame extraction
 - IMG to JPG (HEIC support via heic-to + heic2any)
@@ -66,6 +66,8 @@ const data = ffmpeg.FS('readFile', 'output.gif')
 - `src/utils/ffmpegUtils.ts` - FFmpeg init + CDN fallback for Safari
 - `src/utils/videoToGif.ts` - Main conversion logic
 - `src/utils/downloadUtils.ts` - ZIP with OOM protection
+- `src/utils/hdrToneMap.ts` - HLG detection + `lut3d` filter chains for GIF/CUT
+- `public/luts/hlg2sdr.cube` - 33³ LUT, HLG/BT.2020 → SDR/BT.709
 - `src/components/converters/MovToMp4.tsx` - 4-level HEVC fallback
 - `src/components/RemoveHDRConverter.tsx` - 3-method HDR removal
 - `src/contexts/LanguageContext.tsx` - i18n translations (en/ru/uk)
@@ -121,6 +123,11 @@ Neo accent colors: --neo-amber, --neo-coral, --neo-sky, --neo-lime,
 1. heic-to (libheif 1.20.2) - best Windows support
 2. heic2any (fallback) - Mac HEIC compatibility
 3. Browser native (last resort) - Windows 11+
+
+### HDR (HLG) tone mapping
+- wasm core has no `zscale`, so HLG→SDR is done with `lut3d` + `public/luts/hlg2sdr.cube`; HLG detected by `arib-std-b67` in the `ffmpeg -i` log (`hdrToneMap.ts`). Non-HLG input and any detect/LUT error → old commands
+- Used by Video→GIF and CUT only (GIF ~+33% time, 1080p60 CUT ~4x slower). Remove HDR and MOV→MP4 do not use the LUT
+- Limits: HLG only (no HDR10/PQ), LUT fitted to one clip, HLG in mkv/webm loses its tag before GIF. Mediabunny doesn't tone-map — see docs/TROUBLESHOOTING.md
 
 ### ZIP System
 - Limit: 500 files, 20GB max

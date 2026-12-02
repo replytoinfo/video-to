@@ -1,0 +1,61 @@
+import type { FFmpeg } from '@ffmpeg/ffmpeg'
+
+// В wasm-ядре нет zscale, зато есть lut3d: куб переводит HLG (bt2020) в SDR (bt709).
+// Куб сгенерирован один раз (public/luts/hlg2sdr.cube, 33^3); входной yuv надо
+// конвертировать в gbrp10le с in_color_matrix=bt2020 до lut3d.
+// ceiling: только HLG, LUT подогнан под один ролик → отдельный куб для PQ / переподгонка на наборе сцен
+const LUT_URL = '/luts/hlg2sdr.cube'
+const LUT_NAME = 'hlg2sdr.cube'
+
+const HLG_LUT_FILTER = `format=gbrp10le,lut3d=file=${LUT_NAME}:interp=tetrahedral`
+
+// Фрагмент для GIF: ставится сразу после scale (в него добавляется in_color_matrix=bt2020)
+export const HLG_GIF_SCALE_OPTS = ':in_color_matrix=bt2020'
+export const HLG_GIF_LUT_FILTER = HLG_LUT_FILTER
+
+// Аргументы для нарезки MP4: SDR bt709 с тегами
+export const HLG_MP4_ARGS = [
+  '-vf', `scale=in_color_matrix=bt2020,${HLG_LUT_FILTER},scale=out_color_matrix=bt709,format=yuv420p`,
+  '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'
+]
+
+// HLG-вход: в логе ffmpeg строка "Video: ... (tv, bt2020nc/bt2020/arib-std-b67)"
+export const detectHlg = async (ffmpeg: FFmpeg, inputName: string): Promise<boolean> => {
+  let hlg = false
+  ffmpeg.setLogger(({ message }) => {
+    if (message.includes('Video:') && message.includes('arib-std-b67')) hlg = true
+  })
+  try {
+    // без выходного файла ffmpeg только печатает инфо о входе
+    await ffmpeg.run('-i', inputName)
+  } catch {
+    // «ошибка» без выхода — нормально, лог уже собран
+  } finally {
+    // у ffmpeg 0.10 нет getLogger — возвращаем тот же логгер, что в ffmpegUtils
+    ffmpeg.setLogger(({ message }) => console.log(`[FFmpeg] ${message}`))
+  }
+  return hlg
+}
+
+const lutLoaded = new WeakSet<FFmpeg>()
+
+export const ensureHlgLut = async (ffmpeg: FFmpeg): Promise<string> => {
+  if (lutLoaded.has(ffmpeg)) return LUT_NAME
+  const res = await fetch(LUT_URL)
+  if (!res.ok) throw new Error(`HLG LUT load failed: ${res.status}`)
+  ffmpeg.FS('writeFile', LUT_NAME, new Uint8Array(await res.arrayBuffer()))
+  lutLoaded.add(ffmpeg)
+  return LUT_NAME
+}
+
+// true — вход HLG и куб загружен; при любой ошибке false (конвертация идёт по старому пути)
+export const prepareHlgToneMap = async (ffmpeg: FFmpeg, inputName: string): Promise<boolean> => {
+  try {
+    if (!(await detectHlg(ffmpeg, inputName))) return false
+    await ensureHlgLut(ffmpeg)
+    return true
+  } catch (error) {
+    console.warn('HDR tone mapping unavailable, using the default path:', error)
+    return false
+  }
+}
