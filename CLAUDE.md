@@ -65,6 +65,7 @@ const data = ffmpeg.FS('readFile', 'output.gif')
 - `src/utils/ffmpegUtils.ts` - FFmpeg init + CDN fallback for Safari
 - `src/utils/videoToGif.ts` - Main conversion logic
 - `src/utils/downloadUtils.ts` - ZIP with OOM protection
+- `src/data/whatsNew.ts` - user-facing changelog shown by What's new button; add an entry + 3 translations per release
 - `src/utils/hdrToneMap.ts` - HLG detection + `lut3d` filter chains for GIF/CUT
 - `public/luts/hlg2sdr.cube` - 33³ LUT, HLG/BT.2020 → SDR/BT.709
 - `src/components/converters/MovToMp4.tsx` - 4-level HEVC fallback

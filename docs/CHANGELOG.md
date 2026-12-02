@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — feat(ui): "What's new?" button with changelog dialog
+
+### Added
+- Header button "What's new?" (icon only below `sm`) opens a dialog with user-facing release notes: `src/components/WhatsNew.tsx`, data in `src/data/whatsNew.ts` (entry id + date + translation keys), texts en/ru/uk in `LanguageContext.tsx` (`whatsNewTitle`, `whatsNew_<date>_<slug>_N`)
+- Coral square marker on the button until the newest entry id matches `localStorage['whatsNewSeen']` (written when the dialog opens; storage errors are ignored)
+
 ## 2026-12-02 — fix(hdr): MOV→MP4 converts HLG to SDR via lut3d
 
 ### Fix

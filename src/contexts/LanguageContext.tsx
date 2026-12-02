@@ -272,6 +272,10 @@ const translations = {
     pauseWord: "Pause",
 
     switchLanguage: "Switch language",
+    whatsNewTitle: "What's new?",
+    whatsNew_2026_12_02_hdr_1: "Colors of iPhone HDR videos no longer look washed out. GIF, CUT and MOV→MP4 now convert HDR to standard colors automatically. These videos take longer to process.",
+    whatsNew_2026_12_02_hdr_2: "The NO HDR section is gone: it didn't actually fix colors. This now happens automatically.",
+    whatsNew_2026_12_02_hdr_3: "MOV→MP4 no longer cuts off long videos on a timer and warns you when a conversion will take a few minutes.",
 
     imgConvertButtonSingular: "Convert {count} image",
     imgConvertButtonPlural: "Convert {count} images",
@@ -582,6 +586,10 @@ const translations = {
     pauseWord: "Пауза",
 
     switchLanguage: "Переключить язык",
+    whatsNewTitle: "Что нового?",
+    whatsNew_2026_12_02_hdr_1: "Цвета HDR-видео с iPhone больше не блёкнут. GIF, нарезка и MOV→MP4 теперь сами переводят HDR в обычные цвета. Такие видео обрабатываются дольше.",
+    whatsNew_2026_12_02_hdr_2: "Раздел NO HDR убран: цвет он не исправлял. Теперь это происходит автоматически.",
+    whatsNew_2026_12_02_hdr_3: "MOV→MP4 больше не обрывает длинные видео по таймеру и предупреждает, если конвертация займёт несколько минут.",
 
     imgConvertButtonSingular: "Конвертировать {count} фото",
     imgConvertButtonPlural: "Конвертировать {count} фото",
@@ -892,6 +900,10 @@ const translations = {
     pauseWord: "Пауза",
 
     switchLanguage: "Перемкнути мову",
+    whatsNewTitle: "Що нового?",
+    whatsNew_2026_12_02_hdr_1: "Кольори HDR-відео з iPhone більше не бліднуть. GIF, нарізка та MOV→MP4 тепер самі переводять HDR у звичайні кольори. Такі відео обробляються довше.",
+    whatsNew_2026_12_02_hdr_2: "Розділ NO HDR прибрано: колір він не виправляв. Тепер це відбувається автоматично.",
+    whatsNew_2026_12_02_hdr_3: "MOV→MP4 більше не обриває довгі відео за таймером і попереджає, якщо конвертація займе кілька хвилин.",
 
     imgConvertButtonSingular: "Конвертувати {count} фото",
     imgConvertButtonPlural: "Конвертувати {count} фото",

@@ -11,6 +11,7 @@ import { LanguageProvider } from "./contexts/LanguageContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ThemeToggle } from "./components/ThemeToggle";
 import LanguageSwitcher from "./components/LanguageSwitcher";
+import { WhatsNew } from "./components/WhatsNew";
 import Footer from "./components/Footer";
 
 const App = () => {
@@ -28,6 +29,7 @@ const App = () => {
               <BrowserRouter>
                 <div className="relative min-h-[100dvh] flex flex-col">
                   <div className="flex justify-between items-center absolute top-4 right-4 z-50 gap-2">
+                    <WhatsNew />
                     <ThemeToggle />
                     <LanguageSwitcher />
                   </div>
