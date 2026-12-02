@@ -35,8 +35,9 @@ const MovToMp4 = () => {
     
     // Сторож зависания: сбрасывается на каждой активности ffmpeg и смене шага
     let stalled = false
-    let runStarted = false // ffmpeg.run ещё не вызывался — сброс isLoading безопасен
-    let cancelled = false // попытка брошена сторожем до старта ffmpeg: её результат игнорируется
+    let runStarted = false // боевой ffmpeg.run ещё не вызывался — сброс isLoading безопасен
+    let cancelled = false // попытка брошена сторожем до старта конвертации: её результат игнорируется
+    let usedFfmpeg: FFmpeg | undefined
     let stallTimer: ReturnType<typeof setTimeout> | undefined
     const markActivity = () => {
       if (cancelled) return
@@ -51,6 +52,7 @@ const MovToMp4 = () => {
         if (!runStarted) {
           cancelled = true
           setIsLoading(false)
+          try { usedFfmpeg?.exit() } catch (_) { /* не загружен или уже выгружен */ }
         } // иначе isLoading не трогаем: ffmpeg.run ещё идёт
       }, STALL_TIMEOUT_MS)
     }
@@ -59,7 +61,6 @@ const MovToMp4 = () => {
       markActivity()
     }
     markActivity()
-    let usedFfmpeg: FFmpeg | undefined
 
     try {
       setStep(t('movToMp4StepInit'))
@@ -87,8 +88,8 @@ const MovToMp4 = () => {
       const isAlreadyMp4 = file.name.toLowerCase().endsWith('.mp4')
 
       // HLG (iPhone HDR) → SDR через lut3d: определяем один раз на файл
-      runStarted = true // prepareInput уже запускает ffmpeg -i
       const { isHlg, durationSec } = await prepareInput(ffmpeg, input)
+      if (cancelled) return
       // prepareInput в finally ставит defaultFFmpegLogger — свой логгер только после него
       ffmpeg.setLogger((msg) => {
         markActivity()
@@ -102,6 +103,7 @@ const MovToMp4 = () => {
       // у не-HLG .mov первым идёт stream copy (секунды) — предупреждаем, только если дойдёт до перекодирования
       if (isHlg) warnIfLong(SEC_PER_VIDEO_SEC_HLG)
       else if (isAlreadyMp4) warnIfLong(SEC_PER_VIDEO_SEC)
+      runStarted = true // дальше сразу боевой ffmpeg.run
       const reencode = (hdrArgs: string[]) => ffmpeg.run(
         '-i', input,
         '-c:v', 'libx264',
@@ -184,11 +186,10 @@ const MovToMp4 = () => {
       }
     } finally {
       clearTimeout(stallTimer)
-      if (cancelled) {
-        // состояние уже принадлежит новой попытке; освобождаем только свой ffmpeg
-        try { usedFfmpeg?.exit() } catch (_) { /* уже выгружен */ }
-      } else {
-        usedFfmpeg?.setLogger(defaultFFmpegLogger)
+      // результат к этому моменту прочитан; экземпляр у MovToMp4 свой (createFFmpegInstance не кеширует)
+      try { usedFfmpeg?.exit() } catch (_) { /* не загружен или уже выгружен */ }
+      // при cancelled состояние уже принадлежит новой попытке
+      if (!cancelled) {
         setEstimateMinutes(null)
         setIsLoading(false)
         setProgress(0)
@@ -213,6 +214,7 @@ const MovToMp4 = () => {
     e.preventDefault()
     e.stopPropagation()
     setIsDragOver(false)
+    if (isLoading) return // идёт конвертация: не затираем показанную ошибку
     
     const files = Array.from(e.dataTransfer.files)
     const videoFile = files.find(file => {
@@ -225,7 +227,7 @@ const MovToMp4 = () => {
     } else {
       setError(t('movToMp4ErrorInvalidDrop'))
     }
-  }, [handleFileConversion, t])
+  }, [handleFileConversion, isLoading, t])
 
   return (
     <div className="space-y-6 p-6">
@@ -261,7 +263,11 @@ const MovToMp4 = () => {
                 <input
                   type="file"
                   accept=".mov,.mp4"
-                  onChange={e => handleFileConversion(e.target.files?.[0] as File)}
+                  onChange={e => {
+                    const file = e.target.files?.[0]
+                    e.target.value = '' // позволяет выбрать тот же файл ещё раз
+                    if (file) handleFileConversion(file)
+                  }}
                   disabled={isLoading}
                   className="hidden"
                 />

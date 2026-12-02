@@ -9,6 +9,7 @@ const LUT_URL = '/luts/hlg2sdr.cube'
 const LUT_NAME = 'hlg2sdr.cube'
 // Настоящий куб — 970 330 байт; меньше — обрезанный ответ прокси
 const LUT_MIN_BYTES = 900_000
+const LUT_FETCH_TIMEOUT_MS = 30_000
 
 const HLG_LUT_FILTER = `format=gbrp10le,lut3d=file=${LUT_NAME}:interp=tetrahedral`
 
@@ -28,7 +29,7 @@ export interface InputProbe {
   durationSec?: number
 }
 
-const DURATION_RE = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/
+const DURATION_RE = /^\s*Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/
 
 // Один запуск `ffmpeg -i`: HLG-вход и длительность из одного лога.
 // HLG: в логе строка "Video: ... (tv, bt2020nc/bt2020/arib-std-b67)".
@@ -64,7 +65,7 @@ const lutLoaded = new WeakSet<FFmpeg>()
 
 export const ensureHlgLut = async (ffmpeg: FFmpeg): Promise<string> => {
   if (lutLoaded.has(ffmpeg)) return LUT_NAME
-  const res = await fetch(LUT_URL)
+  const res = await fetch(LUT_URL, { signal: AbortSignal.timeout(LUT_FETCH_TIMEOUT_MS) })
   if (!res.ok) throw new Error(`HLG LUT load failed: ${res.status}`)
   const bytes = new Uint8Array(await res.arrayBuffer())
   // SPA-редирект отдаёт index.html с кодом 200, прокси — обрезанный файл: lut3d на таком падает
