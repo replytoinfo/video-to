@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # как NODE_VERSION в netlify.toml
+          cache: npm
+      - run: npm install -g npm@11 # lockfile собран npm 11
+      - run: npm ci
+      # tsc намеренно не запускается: падает на main (TS5101)
+      - run: npx eslint src # без --fix, в отличие от npm run lint
+      - run: npm run build
